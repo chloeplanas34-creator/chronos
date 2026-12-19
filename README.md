@@ -21,3 +21,5 @@ ZQSD/WASD, souris, E interagir, Maj courir, Ctrl marcher lentement, Espace saute
 - `js/story.js` objets, missions, dialogues · `js/ui.js` interface · `js/npc.js` personnages animés
 - `js/tex.js` textures et hiéroglyphes procéduraux · `js/audio.js` ambiances/effets WebAudio
 - `js/test.js` scénarios de test automatisés (`index.html?test=1`)
+
+https://chloeplanas34-creator.github.io/chronos/
