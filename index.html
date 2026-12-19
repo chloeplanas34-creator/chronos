@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CHRONOS – Le Grand Voyageur du Temps</title>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<style>
+:root{--gold:#e8c26a;--cyan:#5ad7ff;--bg:rgba(7,11,18,.92);--ink:#e9eef5;--dim:#8fa3b5;--line:rgba(90,215,255,.25)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+button{font:inherit;color:var(--ink);background:rgba(90,215,255,.1);border:1px solid var(--line);padding:.6em 1.2em;border-radius:6px;cursor:pointer;transition:.15s}
+button:hover:not(:disabled){background:rgba(90,215,255,.28);border-color:var(--cyan)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.gold{border-color:var(--gold);color:var(--gold);background:rgba(232,194,106,.1)}button.gold:hover:not(:disabled){background:rgba(232,194,106,.28)}
+#title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at 50% 40%,rgba(15,35,55,.55),rgba(2,4,8,.94) 70%);text-align:center}
+#title h1{margin:0;font-size:clamp(34px,7vw,80px);letter-spacing:.18em;font-weight:200;color:var(--cyan);text-shadow:0 0 30px rgba(90,215,255,.6)}
+#title h2{margin:0 0 24px;font-weight:300;letter-spacing:.35em;color:var(--gold);font-size:clamp(12px,2vw,20px);text-transform:uppercase}
+#title .menu{display:flex;flex-direction:column;gap:10px;min-width:260px}
+#title .menu button{font-size:17px;padding:.8em}
+#title p{max-width:560px;color:var(--dim);font-size:13px;line-height:1.5;margin:10px 20px 0}
+#loading{position:fixed;inset:0;z-index:90;background:#02060b;display:flex;align-items:center;justify-content:center;color:var(--cyan);letter-spacing:.3em;font-size:14px}
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 4px #000}
+#cross.on{width:14px;height:14px;margin:-7px;background:transparent;border:2px solid var(--gold);box-shadow:0 0 8px rgba(232,194,106,.7)}
+#prompt{position:absolute;left:50%;top:57%;transform:translateX(-50%);padding:6px 14px;background:rgba(0,0,0,.55);border:1px solid rgba(232,194,106,.5);border-radius:6px;color:#fff;font-size:15px;white-space:nowrap;display:none}
+#prompt b{color:var(--gold);border:1px solid var(--gold);border-radius:4px;padding:0 6px;margin-right:6px}
+#compass{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(560px,70vw);height:40px}
+#objective{position:absolute;left:14px;top:12px;max-width:min(360px,34vw);text-shadow:0 1px 4px #000;font-size:13px;line-height:1.35}
+#objective .t{color:var(--gold);font-weight:600;letter-spacing:.04em;font-size:12px;text-transform:uppercase}
+#objective .o{color:#fff;opacity:.92}
+#toasts{position:absolute;right:14px;top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(380px,46vw)}
+.toast{background:rgba(7,11,18,.82);border-left:3px solid var(--cyan);padding:7px 12px;border-radius:4px;font-size:13px;animation:tin .25s,tout .5s 3.6s forwards}
+.toast.mission{border-color:var(--gold)}.toast.done{border-color:#7dff9a}.toast.item{border-color:#ffb050}.toast.note{border-color:#b090ff}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}}@keyframes tout{to{opacity:0;transform:translateY(-10px)}}
+#sub{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:min(760px,88vw);text-align:center;background:rgba(0,0,0,.6);padding:8px 16px;border-radius:6px;font-size:16px;line-height:1.4;display:none}
+#sub b{color:var(--gold);display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+#place{position:absolute;left:50%;top:15%;transform:translateX(-50%);font-size:22px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);text-shadow:0 0 12px #000;opacity:0;transition:opacity 1s}
+#place.on{opacity:1}
+#hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:rgba(255,255,255,.55);line-height:1.6;text-shadow:0 1px 3px #000;transition:opacity 2s}
+#hint b{color:var(--gold)}
+#fade{position:fixed;inset:0;z-index:40;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}
+#warp{position:fixed;inset:0;z-index:35;width:100%;height:100%;pointer-events:none;opacity:0}
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(2,5,10,.72);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.panel{width:min(980px,96vw);max-height:92vh;background:var(--bg);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 60px rgba(0,0,0,.7)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 8px;background:rgba(90,215,255,.05)}
+.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:.9em 1.2em;color:var(--dim)}
+.tabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
+.tabs .sp{flex:1}.tabs .x{color:var(--dim)}
+.body{padding:16px;overflow:auto;min-height:340px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.slot{aspect-ratio:1;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-size:11px;text-align:center;padding:4px;color:var(--dim)}
+.slot .i{font-size:30px}.slot.sel{border-color:var(--gold);background:rgba(232,194,106,.1);color:#fff}.slot:hover{border-color:var(--cyan)}
+.two{display:grid;grid-template-columns:1fr 1.1fr;gap:18px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.detail h3{margin:0 0 4px;color:var(--gold)}.detail .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 9px;color:var(--cyan);margin-bottom:10px}
+.detail p{line-height:1.55;color:#d6e0ea;white-space:pre-line}
+.mlist{display:flex;flex-direction:column;gap:6px}
+.mi{padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.mi.sel{border-color:var(--gold);background:rgba(232,194,106,.08)}.mi.done{opacity:.55}.mi small{color:var(--dim)}
+.obj{margin:6px 0;padding-left:26px;position:relative;line-height:1.4}.obj:before{content:'○';position:absolute;left:4px;color:var(--cyan)}.obj.ok{color:var(--dim);text-decoration:line-through}.obj.ok:before{content:'✓';color:#7dff9a}.obj.cur{color:#fff}.obj.cur:before{content:'◉';color:var(--gold)}
+.sub-tabs{display:flex;gap:6px;margin-bottom:12px}.sub-tabs button{padding:.35em .9em;font-size:13px}.sub-tabs button.on{border-color:var(--gold);color:var(--gold)}
+#mapc{width:100%;max-height:60vh;background:#050a12;border:1px solid var(--line);border-radius:8px;display:block}
+.setrow{display:flex;align-items:center;gap:12px;margin:12px 0}.setrow label{width:200px;color:var(--dim)}.setrow input[type=range]{flex:1}
+#dlg{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);z-index:55;width:min(860px,94vw);background:var(--bg);border:1px solid var(--gold);border-radius:10px;padding:16px 20px;box-shadow:0 10px 50px rgba(0,0,0,.7)}
+#dlg .n{color:var(--gold);font-weight:600;letter-spacing:.06em;margin-bottom:6px;font-size:14px;text-transform:uppercase}
+#dlg .t{line-height:1.55;font-size:16px;min-height:3.4em;white-space:pre-line}
+#dlg .c{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+#dlg .c button{text-align:left;padding:.55em 1em}#dlg .c button i{color:var(--gold);font-style:normal;margin-right:8px}
+#doc{width:min(640px,94vw);background:#e8d6a8;color:#2a1808;border:6px double #6b4a1a;border-radius:6px;padding:22px 28px;font-family:Georgia,serif;box-shadow:0 10px 60px #000;max-height:90vh;overflow:auto}
+#doc h3{margin:0 0 12px;text-align:center;letter-spacing:.06em}#doc p{white-space:pre-line;line-height:1.6;font-size:17px}#doc .gl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0}#doc .gl figure{margin:0;text-align:center;font-size:11px}#doc .gl img{width:64px;height:64px;background:#c9a45e;border-radius:6px;display:block}#doc .gl.big img{width:120px;height:120px}
+#doc button{display:block;margin:14px auto 0;color:#2a1808;border-color:#6b4a1a;background:rgba(107,74,26,.12)}
+.tl{display:flex;flex-direction:column;gap:6px}.era{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:8px}.era .y{width:110px;color:var(--cyan);font-family:monospace}.era .nm{flex:1}.era.lock{opacity:.45}.era small{color:var(--dim);display:block}
+#touch{position:fixed;inset:0;z-index:20;pointer-events:none}
+#joy{position:absolute;left:26px;bottom:26px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:auto;touch-action:none}
+#joyk{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.3)}
+.tb{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.35);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:24px;touch-action:none;padding:0}
+#help{font-size:14px;line-height:1.8}#help b{color:var(--gold);border:1px solid var(--line);border-radius:4px;padding:0 7px;margin-right:4px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="warp"></canvas>
+<div id="hud" class="hidden">
+  <div id="objective"></div><canvas id="compass" width="560" height="40"></canvas><div id="toasts"></div>
+  <div id="cross"></div><div id="prompt"></div><div id="sub"></div><div id="place"></div>
+  <div id="hint"><b>ZQSD/WASD</b> bouger · <b>Souris</b> regarder · <b>E</b> interagir · <b>Maj</b> courir · <b>Ctrl</b> marcher lentement · <b>Espace</b> sauter<br><b>I</b> inventaire · <b>J</b> journal · <b>M</b> carte · <b>F</b> lampe · <b>Échap</b> pause</div>
+</div>
+<div id="touch" class="hidden">
+  <div id="joy"><div id="joyk"></div></div>
+  <div class="tb" id="tE" style="right:26px;bottom:90px">E</div><div class="tb" id="tJ" style="right:100px;bottom:40px">⤒</div><div class="tb" id="tR" style="right:100px;bottom:116px;width:52px;height:52px;font-size:18px">🏃</div>
+  <div class="tb" id="tI" style="right:20px;top:70px;width:46px;height:46px;font-size:18px">🎒</div><div class="tb" id="tQ" style="right:76px;top:70px;width:46px;height:46px;font-size:18px">📖</div><div class="tb" id="tF" style="right:132px;top:70px;width:46px;height:46px;font-size:18px">🔦</div><div class="tb" id="tM" style="right:188px;top:70px;width:46px;height:46px;font-size:18px">☰</div>
+</div>
+<div id="dlg" class="hidden"><div class="n"></div><div class="t"></div><div class="c"></div></div>
+<div id="fade"></div>
+<div id="title">
+  <h2>Le Conservatoire du Temps présente</h2><h1>CHRONOS</h1><h2 style="margin-top:-6px">Le Grand Voyageur du Temps</h2>
+  <div class="menu"><button class="gold" id="bContinue">Continuer</button><button id="bNew">Nouvelle partie</button><button id="bHelp">Commandes</button><button id="bSet">Paramètres</button></div>
+  <p>Réveillez-vous dans la base temporelle, explorez-la, puis voyagez jusqu'à l'Égypte de Ramsès II pour refermer la première faille du temps. Meilleur en plein écran, casque recommandé.</p>
+</div>
+<div id="loading">CHARGEMENT…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
